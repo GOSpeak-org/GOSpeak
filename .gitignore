@@ -25,3 +25,7 @@ deploy/observability/prometheus/metrics_token
 .superpowers/
 .workbuddy/
 .claude/
+.zcode/
+
+# AgentTeams 运行时状态（成员收件箱/团队快照），不入库
+.agent-teams/
