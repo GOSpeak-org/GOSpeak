@@ -41,25 +41,25 @@ jobs:
             version=""
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           # 构建流水线跟触发这次运行的 ref（release 分支），不跟 tag：
           # tag 锁的是应用源码，Dockerfile 属于流水线，修好即可补发旧 tag 的镜像。
           ref: ${{ github.ref_name }}
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - name: Check version
         if: steps.ref.outputs.tag != ''
         run: node scripts/release/check-version.mjs . "${{ steps.ref.outputs.tag }}" server
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         if: steps.ref.outputs.tag != ''
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build (and push on tag)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile
