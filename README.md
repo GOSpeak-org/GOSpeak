@@ -68,7 +68,7 @@ GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频
 
 **部署**
 
-- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用。
+- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用（插件是可选能力，缺运行时会自动禁用，不影响启动）。
 - 内置 Caddy：传入域名即可自动申请 HTTPS 证书并处理 WebSocket 升级。
 - 渐进式数据库：SQLite、PostgreSQL、MySQL、Turso（libSQL），由 GORM 自动迁移。
 - 多种认证方式：JWT 与 OAuth2（GitHub、Google、QQ）。
@@ -99,6 +99,11 @@ chmod +x gospeak-server-v<VERSION>-linux-amd64
 ```
 
 浏览器打开 `http://<host>:8998`。首次启动自动创建管理员账号，用户名 `admin`，默认密码 `admin123`，生产环境请立即修改。
+
+> **插件运行时是可选的。** 插件能力需要 Node.js 22+ 与插件运行层
+> `/app/plugins/bin/gospeak.runtime`（官方容器镜像已自带）。裸机直接跑上面的单二进制时若缺这两样，
+> 服务**照常启动**，只在日志里打一条 ERROR（`plugin runtime unavailable …; plugins disabled`）；
+> `GET /api/v1/plugin/list` 的 `runtime` 字段会返回 `ready=false` 与安装提示，补齐运行时后重启即可。
 
 ### 源码开发
 

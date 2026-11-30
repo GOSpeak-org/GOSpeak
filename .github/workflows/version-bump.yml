@@ -27,7 +27,7 @@ jobs:
       desktop: ${{ steps.gate.outputs.desktop }}
       mobile: ${{ steps.gate.outputs.mobile }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0
