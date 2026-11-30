@@ -21,6 +21,22 @@ pre-push:
       run: node --test scripts/release/*.test.mjs
     "submodule pins":
       run: git submodule status --recursive >/dev/null
+    "submodule git config identity":
+      run: |
+        root_name=$(git config user.name)
+        root_email=$(git config user.email)
+        subs=$(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}')
+        failed=0
+        for sub in $subs; do
+          [ -e "$sub/.git" ] || continue
+          sub_name=$(git -C "$sub" config user.name)
+          sub_email=$(git -C "$sub" config user.email)
+          if [ "$sub_name" != "$root_name" ] || [ "$sub_email" != "$root_email" ]; then
+            echo "拒绝：子仓 $sub 的 git 身份 ($sub_name <$sub_email>) 与主仓 ($root_name <$root_email>) 不一致，请先统一。" >&2
+            failed=1
+          fi
+        done
+        exit $failed
     "protect release branch":
       run: |
         branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")
