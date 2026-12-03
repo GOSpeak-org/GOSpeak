@@ -6,6 +6,12 @@ on:
   push:
     branches: [release]
   workflow_dispatch:
+    inputs:
+      force:
+        description: "强制重发：tag 已存在时也重新触发 docker/聚合 Release（用于修复后补发）"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -39,6 +45,8 @@ jobs:
 
       - name: Plan tags
         id: gate
+        env:
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
           git ls-remote --tags origin > "$RUNNER_TEMP/remote-tags.txt"
@@ -46,8 +54,13 @@ jobs:
             version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/${component}.yaml")"
             tag="$(node scripts/release/release-naming.mjs tag "$component" "$version")"
             if grep -qE "refs/tags/${tag}(\^\{\})?$" "$RUNNER_TEMP/remote-tags.txt"; then
-              echo "::notice::$component $version 已发布（$tag），跳过。"
-              echo "${component}=" >> "$GITHUB_OUTPUT"
+              if [ "$FORCE" = "true" ]; then
+                echo "::notice::$component $version 已发布但 force=true，重发 $tag。"
+                echo "${component}=$tag" >> "$GITHUB_OUTPUT"
+              else
+                echo "::notice::$component $version 已发布（$tag），跳过。"
+                echo "${component}=" >> "$GITHUB_OUTPUT"
+              fi
             else
               echo "::notice::$component $version 未发布，将创建 $tag。"
               echo "${component}=$tag" >> "$GITHUB_OUTPUT"
@@ -57,12 +70,18 @@ jobs:
 
       - name: Create missing tags
         env:
+          FORCE: ${{ inputs.force }}
           SERVER_TAG: ${{ steps.gate.outputs.server }}
           WEB_TAG: ${{ steps.gate.outputs.web }}
           DESKTOP_TAG: ${{ steps.gate.outputs.desktop }}
           MOBILE_TAG: ${{ steps.gate.outputs.mobile }}
         run: |
           set -euo pipefail
+          # force 重发：tag 已存在，只更新下游产物，不重打 tag。
+          if [ "$FORCE" = "true" ]; then
+            echo "::notice::force=true，跳过打 tag，仅重发下游产物。"
+            exit 0
+          fi
           sha="$(git rev-parse HEAD)"
           tags=()
           for tag in "$SERVER_TAG" "$WEB_TAG" "$DESKTOP_TAG" "$MOBILE_TAG"; do
@@ -73,12 +92,25 @@ jobs:
           if [ "${#tags[@]}" -eq 0 ]; then echo "::notice::全部已发布，无需打 tag"; exit 0; fi
           git push origin "${tags[@]}"
 
+  # 镜像由 server 子仓的 docker workflow 构建，但通过本仓跨仓 workflow_call 调用：
+  # GITHUB_TOKEN 属于调用方（根仓）→ GHCR 包归属根仓；构建步骤在子仓执行 → 由子仓构建。
+  # 包名 gospeak（ghcr.io/gospeak-org/gospeak），不再与任何单仓直推冲突。
   docker:
     needs: bump
     if: needs.bump.outputs.server != ''
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/docker.yml
+    uses: GOSpeak-org/GOSpeak-Server/.github/workflows/docker.yml@release
     with:
       release_tag: ${{ needs.bump.outputs.server }}
+      build_ref: release
+
+  # 聚合 Release 由本仓显式 workflow_call，避免 GITHUB_TOKEN 推 tag 被 GitHub
+  # 抑制下游 workflow（on.push.tags 不触发）而只能人工 dispatch 的问题。
+  aggregate:
+    needs: bump
+    if: needs.bump.outputs.server != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml

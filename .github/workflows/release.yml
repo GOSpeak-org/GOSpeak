@@ -9,6 +9,13 @@ on:
       - "gospeak-web-v*"
       - "gospeak-desktop-v*"
       - "gospeak-mobile-v*"
+  workflow_call:
+    inputs:
+      date:
+        description: "YYYYMMDD（留空 = 今天，Asia/Shanghai）"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       date:
