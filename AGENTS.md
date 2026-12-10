@@ -40,7 +40,16 @@ GOSpeak/                     ← 根仓 = monorepo 编排层（不是应用代�
 | `docker build -f deploy/Dockerfile .` | 构建应用镜像（上下文=仓根，需子模块已初始化） |
 | `cd deploy && ./init.sh --check` | 部署配置一致性校验 |
 
-## 4. 指针
+## 4. 代码组织与分包边界
+
+结构优化已收口，以下结论经依赖分析验证，避免重复评估：
+
+- **client 包边界**：`packages/` 下已有 `protocol` / `api-client` / `realtime` / `voice` / `platform` / `sfu-client` / `components` / `desktop` / `mobile-capabilities` / `plugin-sdk`；workspace 包依赖是无环 DAG。webpack/vite 层 `web/src` 目录级、文件级循环依赖均已归零。
+- **client 分层**：`pages → layouts → components + stores/hooks/socket/access` 单向；`components/` 不 import `pages/`，`stores/` 不 import `socket/lifecycle`（连接编排单向依赖 store）。文字房状态容器在 `stores/textRoomState.ts`（中立，不 import 业务模块）。
+- **server 分包**：`internal/service` 与 `internal/handler` 已按业务域垂直拆为 `account/domain/chat/room/infra` + `events/shared/testutil`（service）、`shared/integration`（handler）；router 装配用 `hAccount`/`rDomain` 等别名避免与 service 同名冲突。
+- **server 不拆项**（切勿重试）：`internal/signal` 因 25 文件共享含多把锁的 `Hub` 结构体、Go 不允许跨包拆方法而保持单包；`internal/repository` 因跨包测试辅助无法干净收编、迁移基础设施紧耦合而保持单包。详见各目录 `AGENTS.md`。
+
+## 5. 指针
 
 - 服务端约定：`server/server/AGENTS.md`
 - 前端：`client/web/AGENTS.md`
