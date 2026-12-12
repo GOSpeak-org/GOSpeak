@@ -96,8 +96,7 @@ jobs:
           if [ "${#tags[@]}" -eq 0 ]; then echo "::notice::全部已发布，无需打 tag"; exit 0; fi
           git push origin "${tags[@]}"
 
-  # 镜像唯一构建入口：server 子仓 docker.yml，由本仓跨仓 workflow_call 调用。
-  # GITHUB_TOKEN 属于调用方（根仓）→ GHCR 包 gospeak 归属根仓；构建在子仓执行。
+  # 镜像唯一构建入口：根仓 docker.yml + deploy/Dockerfile（从 client 源码构建前端）。
   # 每次 release push 都同步镜像（不依赖是否新建 tag），确保 latest 跟随最新代码；
   # 聚合 Release 仍只在版本变化时创建，避免重复发版。
   docker:
@@ -106,10 +105,9 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: GOSpeak-org/GOSpeak-Server/.github/workflows/docker.yml@release
+    uses: ./.github/workflows/docker.yml
     with:
       release_tag: gospeak-server-v${{ needs.bump.outputs.server_version }}
-      build_ref: release
 
   # 聚合 Release 由本仓显式 workflow_call，避免 GITHUB_TOKEN 推 tag 被 GitHub
   # 抑制下游 workflow（on.push.tags 不触发）而只能人工 dispatch 的问题。
