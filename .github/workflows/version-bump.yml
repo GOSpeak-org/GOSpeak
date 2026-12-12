@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.gate.outputs.server }}
+      server_version: ${{ steps.gate.outputs.server_version }}
       web: ${{ steps.gate.outputs.web }}
       desktop: ${{ steps.gate.outputs.desktop }}
       mobile: ${{ steps.gate.outputs.mobile }}
@@ -66,6 +67,9 @@ jobs:
               echo "${component}=$tag" >> "$GITHUB_OUTPUT"
             fi
           done
+          # 镜像构建不依赖 tag 是否新建：每次 release push 都同步 GHCR 镜像。
+          server_version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/server.yaml")"
+          echo "server_version=$server_version" >> "$GITHUB_OUTPUT"
           echo "--- planned:"; cat "$GITHUB_OUTPUT"
 
       - name: Create missing tags
@@ -92,19 +96,18 @@ jobs:
           if [ "${#tags[@]}" -eq 0 ]; then echo "::notice::全部已发布，无需打 tag"; exit 0; fi
           git push origin "${tags[@]}"
 
-  # 镜像由 server 子仓的 docker workflow 构建，但通过本仓跨仓 workflow_call 调用：
-  # GITHUB_TOKEN 属于调用方（根仓）→ GHCR 包归属根仓；构建步骤在子仓执行 → 由子仓构建。
-  # 包名 gospeak（ghcr.io/gospeak-org/gospeak），不再与任何单仓直推冲突。
+  # 镜像唯一构建入口：根仓 docker.yml + deploy/Dockerfile（从 client 源码构建前端）。
+  # 每次 release push 都同步镜像（不依赖是否新建 tag），确保 latest 跟随最新代码；
+  # 聚合 Release 仍只在版本变化时创建，避免重复发版。
   docker:
     needs: bump
-    if: needs.bump.outputs.server != ''
+    if: needs.bump.outputs.server_version != ''
     permissions:
       contents: read
       packages: write
-    uses: GOSpeak-org/GOSpeak-Server/.github/workflows/docker.yml@release
+    uses: ./.github/workflows/docker.yml
     with:
-      release_tag: ${{ needs.bump.outputs.server }}
-      build_ref: release
+      release_tag: gospeak-server-v${{ needs.bump.outputs.server_version }}
 
   # 聚合 Release 由本仓显式 workflow_call，避免 GITHUB_TOKEN 推 tag 被 GitHub
   # 抑制下游 workflow（on.push.tags 不触发）而只能人工 dispatch 的问题。

@@ -1,9 +1,8 @@
+# 镜像构建（唯一入口）— 使用根仓 deploy/Dockerfile，从 client 源码构建前端并内嵌。
+# 构建上下文＝仓根（需子模块）；由 version-bump 通过 workflow_call 触发。
 name: Docker Image
 
-# 镜像只由根仓 deploy/Dockerfile 构建（上下文=仓根，需子模块）。
 on:
-  push:
-    tags: ["gospeak-server-v*"]
   workflow_call:
     inputs:
       release_tag:
@@ -44,9 +43,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-          # 构建流水线跟触发这次运行的 ref（release 分支），不跟 tag：
-          # tag 锁的是应用源码，Dockerfile 属于流水线，修好即可补发旧 tag 的镜像。
-          ref: ${{ github.ref_name }}
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Check version
@@ -58,6 +54,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract image metadata
+        id: meta
+        if: steps.ref.outputs.tag != ''
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/gospeak-org/gospeak
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.ref.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.ref.outputs.version }}
+            type=semver,pattern={{major}},value=${{ steps.ref.outputs.version }}
+            type=raw,value=latest
+            type=sha,prefix=
       - name: Build (and push on tag)
         uses: docker/build-push-action@v7
         with:
@@ -65,9 +73,8 @@ jobs:
           file: deploy/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: ${{ steps.ref.outputs.tag != '' }}
-          tags: |
-            ghcr.io/gospeak-org/gospeak-server:latest
-            ghcr.io/gospeak-org/gospeak-server:${{ steps.ref.outputs.version }}
+          tags: ${{ steps.ref.outputs.tag != '' && steps.meta.outputs.tags || 'gospeak:ci' }}
+          labels: ${{ steps.ref.outputs.tag != '' && steps.meta.outputs.labels || '' }}
           build-args: |
             VERSION=${{ steps.ref.outputs.version }}
             COMMIT=${{ github.sha }}
