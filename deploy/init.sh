@@ -29,7 +29,6 @@ usage() { sed -n '10,18p' "$0"; exit 1; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    livekit) shift ;;            # 兼容旧用法：仅 LiveKit 一种档位
     --force) FORCE=1; shift ;;
     --check) CHECK_ONLY=1; shift ;;
     --domain)
@@ -117,9 +116,8 @@ check_consistency() {
 
   # ── A1. 公共骨架必须按 .env 的键名注入 LiveKit 密钥 ──
   # 注入点唯一：docker-compose.base.yml。入口文件只写差异，不重复注入。
-  # 注意：Dokploy 部署时会重写 compose 文件（剥离注释、去引号、展开数组、
-  # 注入 labels），所以这里只做语义校验——检查键名与变量引用是否出现，
-  # 不依赖引号、缩进或行内格式，否则在 Dokploy 托管的环境里会误报。
+  # 只做语义校验：检查键名与变量引用是否出现，不依赖引号、缩进或行内格式。
+  # compose 文件可能被托管平台重写，校验逻辑不能假设具体排版。
   local base_compose="docker-compose.base.yml"
   local simple_compose="docker-compose.yml" std_compose="docker-compose.standard.yml"
   local compose_ok=1

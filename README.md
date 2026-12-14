@@ -15,7 +15,7 @@
 
 GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频能力。单个二进制即可运行，前端内嵌，提供语音房间、发言检测、逐人音量控制、房间权限与原生桌面客户端。
 
-> **仓库结构**：本仓库是**聚合壳**，只用 submodule 把三个子仓锚定在一起，方便一次 `git clone --recursive` 拿全部。
+> **仓库结构**：本仓库是 **monorepo 编排层**（不是应用代码仓），用 submodule 把三个子仓锚定在一起，并承载 `deploy/`、`scripts/release/`、`.github/` 等编排资产。**必须** `git clone --recursive` 才能一次拿全。
 >
 > | 目录 | 仓库 | 说明 |
 > |---|---|---|
@@ -107,27 +107,27 @@ chmod +x gospeak-server-v<VERSION>-linux-amd64
 
 ### 源码开发
 
-需要 Go 1.27.4+、Node.js 22+、pnpm 10+ 与 Docker。前后端已拆到两个子仓，分别 clone：
+需要 Go 1.27.5+、Node.js 22+、pnpm 10+ 与 Docker。应用代码在 submodule 里，从根仓递归克隆：
 
 ```bash
-git clone https://github.com/GOSpeak-org/GOSpeak-Server.git
-git clone https://github.com/GOSpeak-org/GOSpeak-Client.git
+git clone --recursive https://github.com/GOSpeak-org/GOSpeak.git
+cd GOSpeak
+git submodule update --init --recursive   # 已 clone 过但子模块缺失时补齐
 
 # 后端：生成 deploy/.env（含随机 LiveKit 凭证），起依赖后跑服务
-cd GOSpeak-Server
 pnpm install
 cd deploy && ./init.sh && cd ..
 docker compose -f deploy/docker-compose.yml up -d
-cd server && go run main.go server
+cd server/server && go run main.go server
 ```
 
 `./init.sh` 生成唯一配置文件 `deploy/.env`，并随机写入 LiveKit 凭证。全档位版 `docker-compose.standard.yml` 把 7880 绑定到宿主机回环地址供本地直连调试；精简版 `docker-compose.yml` 则是 `7880:7880` 对公网发布，生产勿用。
 
-前端在 [GOSpeak-Client](https://github.com/GOSpeak-org/GOSpeak-Client)，在该仓运行 `pnpm install` 后 `pnpm --filter @gospeak/web dev`。
+前端在 `client/` 子仓：`cd client && pnpm install && pnpm --filter @gospeak/web dev`。改代码请进对应子仓提交，根仓只提交 submodule 指针。
 
 ## 部署
 
-完整说明见 [deploy/DEPLOY.md](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/deploy/DEPLOY.md)。部署只需要一个域名与一个上游。
+完整说明见根仓 [deploy/DEPLOY.md](./deploy/DEPLOY.md)。部署只需要一个域名与一个上游。
 
 ### 使用域名
 
@@ -179,11 +179,12 @@ DB_TYPE="Turso"      TURSO_DATABASE_URL=...          # libSQL 远程数据库（
 
 ## 文档
 
-- [部署指南](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/docs/deployment-guide.md)
+- [部署指南](./deploy/DEPLOY.md)
 - [桌面客户端](https://github.com/GOSpeak-org/GOSpeak-Docs/blob/release/guide/desktop.md)
 - [SFU 配置与成熟度](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/docs/sfu-provider-maturity.md)
 - [架构设计](https://github.com/GOSpeak-org/GOSpeak-Docs/blob/release/architecture/index.md)
-- [开发者指南](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/server/AGENTS.md)
+- [仓库编排约定](./AGENTS.md)
+- [服务端开发约定](./server/server/AGENTS.md)
 
 ## 贡献
 

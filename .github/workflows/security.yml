@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: cd client && pnpm audit --prod --audit-level critical || true
+      - run: cd client && pnpm audit --prod --audit-level critical
 
   govulncheck:
     name: govulncheck

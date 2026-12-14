@@ -52,9 +52,10 @@ jobs:
           set -euo pipefail
           git ls-remote --tags origin > "$RUNNER_TEMP/remote-tags.txt"
           for component in server web desktop mobile; do
-            version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/${component}.yaml")"
+            version="$(sed -n -E "s/^version:[[:space:]]*[\"']?([^\"'[:space:]#]+)[\"']?.*/\1/p" ".github/versions/${component}.yaml")"
+            [ -n "$version" ] || { echo "::error::.github/versions/${component}.yaml 缺少 version"; exit 1; }
             tag="$(node scripts/release/release-naming.mjs tag "$component" "$version")"
-            if grep -qE "refs/tags/${tag}(\^\{\})?$" "$RUNNER_TEMP/remote-tags.txt"; then
+            if awk -v ref="refs/tags/${tag}" '$2 == ref || $2 == ref "^{}" { found = 1 } END { exit(found ? 0 : 1) }' "$RUNNER_TEMP/remote-tags.txt"; then
               if [ "$FORCE" = "true" ]; then
                 echo "::notice::$component $version 已发布但 force=true，重发 $tag。"
                 echo "${component}=$tag" >> "$GITHUB_OUTPUT"
@@ -68,7 +69,7 @@ jobs:
             fi
           done
           # 镜像构建不依赖 tag 是否新建：每次 release push 都同步 GHCR 镜像。
-          server_version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/server.yaml")"
+          server_version="$(sed -n -E "s/^version:[[:space:]]*[\"']?([^\"'[:space:]#]+)[\"']?.*/\1/p" ".github/versions/server.yaml")"
           echo "server_version=$server_version" >> "$GITHUB_OUTPUT"
           echo "--- planned:"; cat "$GITHUB_OUTPUT"
 
@@ -90,7 +91,7 @@ jobs:
           tags=()
           for tag in "$SERVER_TAG" "$WEB_TAG" "$DESKTOP_TAG" "$MOBILE_TAG"; do
             [ -n "$tag" ] || continue
-            git tag -a "$tag" -m "Release $tag" "$sha" || true
+            git tag -a "$tag" -m "Release $tag" "$sha"
             tags+=("$tag")
           done
           if [ "${#tags[@]}" -eq 0 ]; then echo "::notice::全部已发布，无需打 tag"; exit 0; fi
