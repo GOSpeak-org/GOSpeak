@@ -124,7 +124,8 @@
 | R4-4 成员卡命中区过小 | **已修复** | `memberCard.tsx` 静音 / 音量 / 更多操作命中区由 14×14 / 36×16 / 14×14 放大到 32×32 / 40×32 / 32×32（共享缩略档 24×24 保窄列宽度）；无头实测 `verify-fixes.log`，截图 `shots/fix-r4-4-membercard-actions.png`；`roomDetail.test.tsx` 36 用例通过 |
 | R4-5 英文单复数 | **已修复** | `conversationList.tsx` 会话数为 1 时用 `t("1 个会话")`，`en-US.json` 补 `"1 conversation"`、`zh-CN.json` 补 `"1 个会话"`；无头英文 `/chat` 显示「1 conversation」（`shots/fix-r4-5-en-chat-singular.png`） |
 | R4-3 双入口 / 移动端三层控制 | **不处理（用户裁决）** | 保留现有双入口与状态条设计，不改 |
-| R4-1 平板域工作区裁切 | **待确认** | 等用户确认 820px 截图（`shots/tab-domain.png`）后再决定修复方案（与 R3-5 同刀做 1024 以下成员栏收起） |
-| R3-5 / R3-7 / R2-5 / R2-7 / R2-10 / R3-9 | 未动 | R2-7 设置相关文件正被并发会话修改（工作树有 4 个未提交设置页文件），本轮避开 |
+| R4-1 平板域工作区裁切 | **已修复** | `<1024px` 桌面紧凑模式把右侧成员卡收进右侧 Radix Dialog 抽屉（`MembersDrawer`，复用 `MemberSidebar fullWidth`），`useMembersPanel` 把宽屏持久化 `membersOpen` 与不持久化的 `membersDrawerOpen` 分离；`domainWorkspace` / `ChatPage` 根容器与 `Main` 补 `min-w-0`；`CardDesktopLayout` 列表列在 `<1024px` 收窄为 `clamp(240px, 32vw, splitWidth)` 并隐藏拖拽分隔条。820px `/domain/:id` 主卡 452px、无裁切（`shots-r4-1/domain-820.png`、`verify-r4-1.log`） |
+| R3-5 平板 `/chat` 三栏过挤 | **已修复** | 同一刀：`ChatWindow` 空态与会话态顶栏补成员开关，`ChatPage` 紧凑模式渲染 `MembersDrawer`（点成员发起私聊前先关抽屉），宽屏保持常驻 `MemberSidebar`；820px `/chat` 主卡 452px（原 ~160px），抽屉右侧贴边 240px，Esc / 遮罩关闭并归还焦点（`shots-r4-1/chat-820.png`、`chat-820-drawer.png`） |
+| R3-7 / R2-5 / R2-7 / R2-10 / R3-9 | 未动 | R2-7 设置相关文件曾被并发会话修改，本轮避开 |
 
-验证：`tsc --noEmit`、`biome check`、`pnpm i18n:check` 通过；`domainWorkspace.test.tsx`(4) + `conversationList.test.tsx`(3) + `roomDetail.test.tsx`(36) + `memberActionsMenu.test.tsx` 共 47 用例通过；client 提交 `106bc46`。
+验证：`tsc --noEmit`、`biome check`、`pnpm i18n:check` 通过；`domainWorkspace.test.tsx`(6) + `conversationList.test.tsx`(3) + `roomDetail.test.tsx`(36) + `memberActionsMenu.test.tsx` + 新增 `useMembersPanel.test.tsx`(3) / `membersDrawer.test.tsx`(2) / `chatWindow.test.tsx`(7) / `cardDesktopLayout.test.tsx`(1) 通过；无头 7 档视口（767/768/820/900/1023/1024/1440）× `/domain/:id` `/chat` 共 176 项断言全过（`verify-r4-1.log`：紧凑模式抽屉开合 / Esc / 遮罩 / 焦点归还 / 无溢出，≥1024px 列表 333px + 分隔条 + 常驻成员栏切换，767px 移动端无回归）。
