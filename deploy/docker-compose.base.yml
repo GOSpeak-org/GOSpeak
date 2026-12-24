@@ -32,7 +32,6 @@ services:
       - gospeak-db:/app/db
       - gospeak-logs:/app/logs
       - gospeak-uploads:/app/uploads
-      - gospeak-plugins:/app/plugins
     depends_on:
       livekit:
         condition: service_started
@@ -70,4 +69,3 @@ volumes:
   gospeak-db:
   gospeak-logs:
   gospeak-uploads:
-  gospeak-plugins:

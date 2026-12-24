@@ -86,7 +86,7 @@ docker compose -f deploy/docker-compose.yml logs -f gospeak
 | 对象存储 | 本地磁盘 | 可选 RustFS/S3 |
 | 监控 | 无 | Prometheus/Grafana/Loki/Alertmanager |
 
-两个编排文件共用同一份 `deploy/.env` 和同名数据卷（`gospeak-db` / `gospeak-logs` / `gospeak-uploads` / `gospeak-plugins`；全档位版另有 `gospeak-nats`），切换 `-f` 指向不会丢数据。内嵌 NATS 的 KV（JWT 签名密钥、黑名单、refresh family）默认写在 DB 同级的 `nats/` 目录，也就是 `gospeak-db` 卷内的 `/app/db/nats`；全档位版显式改到独立卷 `gospeak-nats`。两种都不会落进容器层。需要 edge 自动 HTTPS、PostgreSQL、对象存储或监控时，改用全档位版：`docker compose -f deploy/docker-compose.standard.yml up -d`。
+两个编排文件共用同一份 `deploy/.env` 和同名数据卷（`gospeak-db` / `gospeak-logs` / `gospeak-uploads`；全档位版另有 `gospeak-nats`），切换 `-f` 指向不会丢数据。内嵌 NATS 的 KV（JWT 签名密钥、黑名单、refresh family）默认写在 DB 同级的 `nats/` 目录，也就是 `gospeak-db` 卷内的 `/app/db/nats`；全档位版显式改到独立卷 `gospeak-nats`。两种都不会落进容器层。需要 edge 自动 HTTPS、PostgreSQL、对象存储或监控时，改用全档位版：`docker compose -f deploy/docker-compose.standard.yml up -d`。
 
 ---
 
@@ -445,21 +445,7 @@ COMPOSE_PROFILES=app,livekit,edge,observability
 - 房间 membership/stream 存储走 NATS JetStream KV，内嵌 NATS 随进程启动，NATS 不可用时启动失败（fail-fast）。
 - 监控：SSE health 含 `eventbus_mode`（固定 `embedded`）、`eventbus_connected`。
 
----
 
-## 10. 插件（可选）
-
-GOSpeak 支持以子进程运行的能力插件（Git 仓库或 tarball 安装），通过本地 TCP 回环 gRPC 与宿主通信。宿主统一管理默认 Node 运行时，官方镜像内置 Node 到 `/opt/gospeak/runtimes/node/bin/node`；插件在 `metadata.yaml` 声明 `runtime: node` 与 `command: ["node", "index.js"]`（`command[0]` 必须等于 `runtime`），解释器路径由宿主统一解析。涉及部署的三件事：
-
-1. **持久化卷**：两个 compose 文件都为应用容器挂载 `gospeak-plugins:/app/plugins`。插件代码、状态、启用与安装来源、可选的运行时清单都在这个卷里；备份时一并备份该卷，不要删除。单二进制部署时需保证运行用户对根目录有读写权限，可用 `GOSPEAK_PLUGIN_ROOT` 覆盖默认路径 `/app/plugins`。
-2. **统一默认 Node 与清单覆盖**：官方镜像已把 Node/npm 装到宿主统一路径 `/opt/gospeak/runtimes/node/bin/node`（与 `npm` 同目录），`runtime: node` 插件开箱即用；裸机单二进制部署需自行提供 Node 到该路径，或在插件根放置 `runtimes.yaml` 覆盖，格式为 `运行时名: 解释器绝对路径`（如 `node: /usr/local/bin/node`）。清单项不从 PATH 回退，也不允许插件自带解释器；未声明的运行时安装/启动会明确报错。
-3. **安装期依赖与重启恢复**：平台按 `runtime` 统一安装依赖（`node` 且存在 `package-lock.json` 时 `npm ci`，优先用清单 node 同目录的 npm；`python3` 且存在 `requirements.txt` 时 `pip install`）。服务重启后按持久化状态自动恢复启动已启用插件，单插件失败不影响主服务。HTTP 安装来源需为 `.tar.gz`，git 来源保持 `git clone`。
-
-> **安全警告 — 拉取即信任**：插件从插件市场、GitHub 仓库或 tarball 安装后即被完全信任，**没有审核、签名校验、沙箱或运行期权限边界**，插件直接拥有宿主能力（解释器受运行时清单约束，但插件代码本身不受限）。请只安装你信任的来源；插件代码等同于在你服务器上以应用权限运行的代码。
-
-> **插件环境变量**：`deploy/.env.example` 中不存在插件相关 env；宿主向插件进程注入 `GOSPEAK_PLUGIN_CREDENTIAL`（一次性凭据文件路径）与 `GOSPEAK_PLUGIN_STATE_DIR`（状态目录），端口由宿主自动分配。
-
----
 
 ## 相关文档
 

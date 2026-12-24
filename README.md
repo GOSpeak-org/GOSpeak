@@ -100,11 +100,6 @@ chmod +x gospeak-server-v<VERSION>-linux-amd64
 
 浏览器打开 `http://<host>:8998`。首次启动自动创建管理员账号，用户名 `admin`，默认密码 `admin123`，生产环境请立即修改。
 
-> **插件运行时是可选的。** 插件能力需要 Node.js 22+ 与插件运行层
-> `/app/plugins/bin/gospeak.runtime`（官方容器镜像已自带）。裸机直接跑上面的单二进制时若缺这两样，
-> 服务**照常启动**，只在日志里打一条 ERROR（`plugin runtime unavailable …; plugins disabled`）；
-> `GET /api/v1/plugin/list` 的 `runtime` 字段会返回 `ready=false` 与安装提示，补齐运行时后重启即可。
-
 ### 源码开发
 
 需要 Go 1.27.5+、Node.js 22+、pnpm 10+ 与 Docker。应用代码在 submodule 里，从根仓递归克隆：

@@ -19,7 +19,6 @@ COPY client/web/package.json ./client/web/package.json
 COPY client/desktop/package.json ./client/desktop/package.json
 COPY client/mobile/package.json ./client/mobile/package.json
 COPY client/packages ./client/packages
-COPY client/plugins ./client/plugins
 
 # 容器内没有 .git：跳过生命周期脚本，只重建原生依赖（esbuild）
 RUN cd client && pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild
@@ -52,10 +51,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -trimpath \
 FROM alpine:3.21
 ARG VERSION=dev
 ARG COMMIT=unknown
-RUN apk add --no-cache ca-certificates tzdata wget nodejs npm \
-    && mkdir -p /opt/gospeak/runtimes/node/bin \
-    && ln -s /usr/bin/node /opt/gospeak/runtimes/node/bin/node \
-    && ln -s /usr/bin/npm /opt/gospeak/runtimes/node/bin/npm \
+RUN apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=go-builder /gospeak /app/gospeak
@@ -64,7 +60,6 @@ RUN printf '%s\n' "${VERSION}" > /app/VERSION \
 RUN mkdir -p /app/db /app/logs /app/uploads /app/nats \
     && chown -R app:app /app
 
-ENV PATH=/opt/gospeak/runtimes/node/bin:$PATH
 ENV GIN_MODE=release
 ENV SERVER_PORT=8998
 ENV DB_PATH=/app/db/app.db
