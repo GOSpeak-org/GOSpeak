@@ -86,7 +86,7 @@ node .tmp/ui-round5-261224/scripts/debug-mob-voice.mjs
 |---|---|---|
 | R3-7 多域聊天成员只看 last 域 | **已修复** | `memberSidebar.tsx` 在 `chat` 模式且账号有多个域时，头部改为「域成员 (n)」并渲染域下拉（`选择成员所属域`）；切换调用 `domainStore.setCurrentDomain`，成员与在线状态随新域重载。域列表来自 `myDomainDetails`；单域与房间模式不显示下拉。i18n 补 `zh-CN` / `en-US` 两条词条 |
 | R2-7 设置 / 资料页结构与文案 | **已修复（真实成立部分）** | `profile.tsx` 主标题 `<h2>` → `<h1>`；移动端设置页将低频高风险的「服务器」卡从第一位移到「账号」卡之后；移动端「退出登录」提到「账号」卡顶部（身份行右侧），首屏可见。桌面设置正常路径走 `SettingModal`（tab 顺序：音频 / 语音 / 外观 / 账号 / 关于），不存在服务器排第一与快捷入口侧栏；「编辑资料」已是带边框按钮 |
-| R2-10 / R5-2 图标可发现性与命中区 | **已修复（真实成立部分）** | 顶栏四控件（连接状态 / 通知 / 语言 / 主题）统一 `min-h-8 min-w-8`，实测均 ≥32px 高；`conversationList.tsx` 空态「去成员列表发起私聊」改为 `min-h-8` 按钮（实测 124×32）。`/manage/roles` 权限矩阵每项由 `<label>` 包裹整卡可点（R3-10 已核实），16×16 只是复选框本体的视觉尺寸，不计缺陷 |
+| R2-10 / R5-2 图标可发现性与命中区 | **已修复（真实成立部分）** | 顶栏四控件（连接状态 / 通知 / 语言 / 主题）统一 `min-h-8 min-w-8`，实测均 ≥32px 高；`conversationList.tsx` 空态「去成员列表发起私聊」改为 `min-h-8` 按钮（实测 158×32，胶囊描边按钮 + 图标、hover 主色浅底，去掉下划线）。`/manage/roles` 权限矩阵每项由 `<label>` 包裹整卡可点（R3-10 已核实），16×16 只是复选框本体的视觉尺寸，不计缺陷 |
 | R2-6 / R4-3 房间控制分区与双入口 | 不处理（故意设计） | 见第四节第 4 条，用户已确认 |
 
 验证：`pnpm typecheck` 通过；`pnpm i18n:check` 通过（仅存量 unused-key 警告）；改动 14 文件 `biome check` 通过；单测 `connectionIndicator` / `header` / `conversationList` / `memberSidebar` / `-settings` / `-profile` 共 6 文件 23 用例通过；无头 `scripts/verify-fixes.mjs` 11/11 通过（1440 中英文聊天域切换与顶栏命中区、390 设置页顺序与退出登录首屏可见、资料页 h1、移动端 32px 命中区），截图 `shots/fix-r2-7-settings.png`、`shots/fix-r3-7-chat.png`、`shots/fix-r3-7-chat-en.png`、`shots/fix-r5-2-chat.png`。
