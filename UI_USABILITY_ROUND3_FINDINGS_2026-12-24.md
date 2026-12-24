@@ -10,6 +10,40 @@
 
 ---
 
+## 〇、修复状态（2026-12-24 追加 · 回应「修一下」）
+
+> 本节为第三轮探索之后的修复收口记录；以下结论取代正文中标注为「未修 / 未变」的旧快照。所有改动均在 `client/` 前端，未改服务端。
+
+### 已修复
+
+| 编号 | 修复内容 | 关键文件 |
+|---|---|---|
+| R3-1 | `zh-CN.json` 三条 value==key 改为真实中文（切换语言 / 返回首页 / 页面不存在…）；`NotFound` 补 `<h1>页面不存在</h1>` 与返回链接焦点环；新增 `check-i18n-values.mjs` 并挂进 `pnpm i18n:check`（ASCII key 值等于 key 即失败，中文 key 值等于 key 属正常） | `packages/i18n/src/locales/zh-CN.json`、`web/src/main.tsx`、`web/scripts/check-i18n-values.mjs`、`web/package.json` |
+| R3-2 | 邀请落地页：已登录时先 `loadMyDomains()` 判 `joined`，已加入显示「进入域」（不再是「加入」），检查期间按钮 loading；「已有账号？登录」用 `storeRedirect` 带 `/invite/d/:code`，登录后回邀请页 | `web/src/pages/invite/d/$code.tsx`、`web/src/utils/redirect.ts` |
+| R3-3 | `email verification is not configured` 等加入 `SERVER_MESSAGE_ZH`；`resetPassword` 支持 `skipErrorToast`；忘记密码弹窗发送验证码/重置密码失败改为弹窗内联中文错误（`role="alert"`），不再只弹英文 toast | `packages/api-client/src/errors/messages.ts`、`packages/api-client/src/auth.ts`、`web/src/pages/login/components/ForgotPasswordModal.tsx` |
+| R3-4 | `directMessageStore` 新增 `selectTotalUnread`（会话未读合计）；桌面侧栏「聊天」走 `OptionSquare` 的 `badge`，移动底栏「聊天」图标加 `Badge`；`Layout` 挂载时预拉会话，任意页面收到私聊实时 +1 | `web/src/stores/directMessageStore.ts`、`web/src/layouts/common/sidebar.tsx`、`web/src/layouts/layout.tsx` |
+| R3-6 | header 主题按钮文案 / aria-label / tooltip 与 sidebar 导航 label（首页 / 聊天 / 管理 / 设置 / 正在加载域 / 新建分组）全部走 `t()` | `web/src/layouts/common/header.tsx`、`web/src/layouts/common/sidebar.tsx` |
+| R3-8 | 邀请码「禁用」先弹 `ConfirmModal`（说明「链接立即失效、界面无法重新启用」），确认后带 loading 执行；取消不改状态 | `web/src/components/domain/InviteCodeManager.tsx` |
+| R3-10（更正） | **大部分是误报**：用 Playwright accessible name 实测，`/manage/roles` 权限矩阵 checkbox（`name=/创建域/` 等）、`/manage/announcements` 两个 switch、`/manage/domains/:id` 两个 switch、`/manage/storage` 两个 radio 都被 `<label>` 包裹，可访问名正常；**唯一真实缺口**是 `PlatformRolePanel`「新角色名」旁纯图标「+」按钮无 `aria-label`，已补 `aria-label={t("创建角色")}`（与 `DomainRolePanel` 一致） | `web/src/components/manage/PlatformRolePanel.tsx` |
+| R2-8 | 域设置弹窗标题改为「域设置」，其下以次级文字显示域名与描述（成员 / owner 共用同一标题，与入口按钮名一致） | `web/src/components/domain/DomainMenu.tsx` |
+| R2-9（前端可做部分） | `/manage/domains` 页头按 `domain:create` 权限显示「新建域」按钮（admin 可见、user 默认角色不可见——沿用既定裁决），复用 `CreateDomainModal`，创建后跳新域；`/manage/sfu` 卡片接入 `effectiveConfig`：DB 空但环境变量提供配置时显示「由环境变量提供」+「运行中」，不再同一张卡出现「未配置 + 运行中」，未生效时显示「未运行」 | `web/src/pages/(app)/manage/domains/index.tsx`、`web/src/pages/(app)/manage/sfu/index.tsx`、`web/src/pages/(app)/manage/sfu/components/ProviderCardGrid.tsx` |
+| R2-4（移动端文字 tab） | 新增 `MobileTextStage`：移动端房间舞台「文字」tab 没选频道时列出当前域的文字频道（带密码锁标记，点击直接进房，有密码走 `PasswordModal`），空域提示「当前域还没有文字频道」；已选频道仍复用 `TextRoomPanel` | `web/src/components/textRoom/MobileTextStage.tsx`、`web/src/layouts/layout.tsx` |
+
+### 暂缓（未改，原因）
+
+- **R3-5（平板 `/chat` 三栏挤）、R3-7（多域聊天成员只看 last domain）**：另一会话正在重写聊天桌面布局（`chatDesktopLayout.tsx` / `splitLayout.ts` / chatWindow / conversationList / memberSidebar / userBar / chat.tsx / styles.css 未提交），等其收口后一并处理，避免与并发改动冲突。
+- **R3-9（弱密码仅 ≥8）**：涉及注册安全基线与后端校验，需产品裁决密码策略，不在前端单方面收紧。
+- **R2-5 / R2-6 / R2-7 / R2-10**：房间成员口径、语音控制条聚拢、设置/资料页重构、全局命中区与图标可发现性，属视觉/交互大改，本轮不动。
+- **R3-11 观察项**：保留原判（非缺陷）。
+
+### 验证
+
+- `pnpm typecheck`（tsr generate + tsc）通过；`pnpm i18n:check` 通过（x18n + value==key 检查）；改动文件 `biome check` 通过。
+- 单测：`inviteLanding.test.tsx`、`directMessageStore*.test.ts` 等 6 文件 28 用例通过。
+- 无头复测（`.tmp/ui-round3-261224/scripts/verify-fixes.mjs`，日志 `verify-fixes.log`）：22/22 通过——中文 404 h1/文案、语言菜单标题、EN 主题按钮与无中文残留、忘记密码中文内联错误、已加入成员邀请页「进入域」、未登录登录后回邀请页、admin/tester01 新建域入口显隐、SFU 卡片「由环境变量提供 / 运行中」、角色「+」可访问名、邀请码禁用确认框、域设置弹窗标题（member/owner）、桌面侧栏与移动底栏私聊未读徽标、移动文字 tab 频道列表并可进房。
+
+---
+
 ## 一、结论摘要
 
 按建议修复顺序：
@@ -126,14 +160,15 @@
 | `/settings`、`/manage/users`、`/manage/domains`、`/manage/sfu`、`/manage/email`、`/domain/:id` | 0（见第三节误报澄清） |
 
 - 根因：这些开关/勾选组件是裸 `button[role=switch|checkbox|radio]`，视觉标签在旁边但不构成可访问名称（无 `aria-label`/`aria-labelledby`/`<label>` 包裹）。
+- **修复轮更正**：Playwright accessible name 实测（`getByRole('checkbox', { name: /创建域/ })`、switch/radio 按名查询均命中）表明这些开关/单选/复选实际被 `<label>` 包裹，可访问名正常，本项大部分为误报；唯一真实缺口是 `PlatformRolePanel` 的「+」图标按钮，已补 `aria-label`（见第〇节）。
 - 建议：给组件加 `aria-label`（或 `aria-labelledby` 指向相邻文案）；权限矩阵复选框的命中区也偏小（16×16，建议整张卡片作为 `<label>` / 命中区 ≥ 32px），属于 R2-10 同类。
 - 证据：`r3-manage-roles.png`、`r3-manage-domains.png`、上述脚本输出。
 
 ### R3-11（观察项，非缺陷）
 
 - `/manage` 对无管理权限的 `tester01` 直接重定向 `/discover`，无「无权限」提示（侧栏本来不显示管理入口，需手输 URL 才触发）。
-- `/manage/domains` 仍没有「新建域」按钮；新建域入口只在 `/discover`（「我的域」区），且仅对有 `domain:create` 的角色显示——符合既定裁决，仅记录 R2-9 未做。
-- `/manage/sfu` LiveKit 卡片仍同时显示「未配置」与「运行中」两个状态（R2-9 残留）。
+- `/manage/domains` 仍没有「新建域」按钮；新建域入口只在 `/discover`（「我的域」区），且仅对有 `domain:create` 的角色显示——符合既定裁决，仅记录 R2-9 未做。**（修复轮已补：`/manage/domains` 按 `domain:create` 显示「新建域」）**
+- `/manage/sfu` LiveKit 卡片仍同时显示「未配置」与「运行中」两个状态（R2-9 残留）。**（修复轮已改：环境变量提供配置时显示「由环境变量提供 / 运行中」）**
 - 移动端底栏「首页」固定去 `/discover` 且 `/discover` 时高亮；「域」有 last domain 去域页、无则回 `/discover`——零域用户两个 tab 落同一页，属预期，不记缺陷。
 - 移动端 390 `/domain` 视口下 `/manage` 入口按权限显示（admin 有、tester01 无），与桌面一致。
 
@@ -200,6 +235,7 @@
   - `explore3-chat.mjs`：双端私聊实时、未读、通知、用户菜单、移动聊天、桌面/移动文字房
   - `explore3-domain.mjs`：建域→建房→域设置→邀请码→公告→成员域设置→桌面/移动语音房与文字 tab
   - `explore3-domain2.mjs`：新域域设置/分享邀请/文字房/布局编辑、邀请码新建+禁用、控制台错误复现检查、settings/登录焦点
+  - `verify-fixes.mjs`：修复轮验收（22 项，结果见 `verify-fixes.log`，截图为 `fix-*.png`）；派生 `fix-*` 截图同目录
   - 临时：`/tmp/invite-login.mjs`、`/tmp/inspect-settings*.mjs`、`/tmp/inspect-nameless.mjs`、`/tmp/inspect-roles.mjs`、`/tmp/inspect-more.mjs`
 - 本轮新建数据（临时库 `/tmp/gospeak-run/db/app.db`）：
   - 用户：`r3join086483 / Test12345`（默认域成员）、`r3weak2`（弱密码）
