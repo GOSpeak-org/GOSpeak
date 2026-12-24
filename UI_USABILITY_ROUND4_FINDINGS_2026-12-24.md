@@ -116,3 +116,15 @@
 3. **R4-2（小改）**：文字频道顶栏去掉重复的 `# 名称` 元数据（换成域名称或删除），同步改 `domainWorkspace.test.tsx`。
 4. **R4-4 + R2-10**：成员卡操作命中区放大到 ≥32×32；后续统一做一轮 header 图标命中区。
 5. **遗留**：R2-7 设置/资料页整理；R3-9 弱密码策略等产品结论。
+## 六、修复状态（2026-12-24 后续）
+
+| 项 | 状态 | 改动 / 证据 |
+|---|---|---|
+| R4-2 文字频道顶栏重复 | **已修复** | `domainWorkspace.tsx` 移除文字频道 `# 名称` 副标题（语音房保留人数元数据），同步更新 `domainWorkspace.test.tsx`；无头复核顶栏只剩 `# 验收文字房`（`shots/fix-r4-2-textroom-header.png`、`verify-fixes.log`） |
+| R4-4 成员卡命中区过小 | **已修复** | `memberCard.tsx` 静音 / 音量 / 更多操作命中区由 14×14 / 36×16 / 14×14 放大到 32×32 / 40×32 / 32×32（共享缩略档 24×24 保窄列宽度）；无头实测 `verify-fixes.log`，截图 `shots/fix-r4-4-membercard-actions.png`；`roomDetail.test.tsx` 36 用例通过 |
+| R4-5 英文单复数 | **已修复** | `conversationList.tsx` 会话数为 1 时用 `t("1 个会话")`，`en-US.json` 补 `"1 conversation"`、`zh-CN.json` 补 `"1 个会话"`；无头英文 `/chat` 显示「1 conversation」（`shots/fix-r4-5-en-chat-singular.png`） |
+| R4-3 双入口 / 移动端三层控制 | **不处理（用户裁决）** | 保留现有双入口与状态条设计，不改 |
+| R4-1 平板域工作区裁切 | **待确认** | 等用户确认 820px 截图（`shots/tab-domain.png`）后再决定修复方案（与 R3-5 同刀做 1024 以下成员栏收起） |
+| R3-5 / R3-7 / R2-5 / R2-7 / R2-10 / R3-9 | 未动 | R2-7 设置相关文件正被并发会话修改（工作树有 4 个未提交设置页文件），本轮避开 |
+
+验证：`tsc --noEmit`、`biome check`、`pnpm i18n:check` 通过；`domainWorkspace.test.tsx`(4) + `conversationList.test.tsx`(3) + `roomDetail.test.tsx`(36) + `memberActionsMenu.test.tsx` 共 47 用例通过；client 提交 `106bc46`。
