@@ -22,6 +22,9 @@
 # =============================================================================
 
 {$GOSPEAK_DOMAIN::80} {
-	encode zstd gzip
+	# Caddy 对 Content-Type: text/event-stream 默认立即 flush，无需全局 flush_interval。
+	# 但 encode 的默认响应匹配包含 text/*，SSE 无压缩价值，显式跳过。
+	@notSSE not header Content-Type text/event-stream*
+	encode @notSSE zstd gzip
 	reverse_proxy gospeak:8998
 }
