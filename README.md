@@ -27,7 +27,7 @@ GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频
 
 <div align="center">
   <img src=".github/assets/screenshots/room.jpg" alt="语音房间" width="100%" />
-  <p><em><strong>语音房间</strong> — 频道树与人数上限、发言检测光圈、成员面板、屏幕共享与分辨率切换</em></p>
+  <p><em><strong>语音房间</strong> — 房间树与人数上限、发言检测光圈、成员面板、屏幕共享与分辨率切换</em></p>
 </div>
 
 <table>
@@ -68,7 +68,7 @@ GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频
 
 **部署**
 
-- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用（插件是可选能力，缺运行时会自动禁用，不影响启动）。
+- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用。
 - 内置 Caddy：传入域名即可自动申请 HTTPS 证书并处理 WebSocket 升级。
 - 渐进式数据库：SQLite、PostgreSQL、MySQL、Turso（libSQL），由 GORM 自动迁移。
 - 多种认证方式：JWT 与 OAuth2（GitHub、Google、QQ）。
@@ -102,7 +102,7 @@ chmod +x gospeak-server-v<VERSION>-linux-amd64
 
 ### 源码开发
 
-需要 Go 1.27.5+、Node.js 22+、pnpm 10+ 与 Docker。应用代码在 submodule 里，从根仓递归克隆：
+需要 Go 1.27.5+、Node.js 24+、pnpm 10+ 与 Docker。应用代码在 submodule 里，从根仓递归克隆：
 
 ```bash
 git clone --recursive https://github.com/GOSpeak-org/GOSpeak.git

@@ -8,7 +8,7 @@
 # 根仓没有 workspace，所以前端依赖必须 `cd client && pnpm install`。
 
 # ── 前端构建 ────────────────────────────────────────────────────────────────
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
 WORKDIR /src
 
 RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
@@ -50,7 +50,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -trimpath \
       -o /gospeak main.go
 
 # ── 运行镜像 ────────────────────────────────────────────────────────────────
-FROM alpine:3.21
+FROM alpine:3.25
 ARG VERSION=dev
 ARG COMMIT=unknown
 RUN apk add --no-cache ca-certificates tzdata wget \

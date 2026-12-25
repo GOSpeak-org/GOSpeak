@@ -314,7 +314,7 @@ docker compose -f deploy/docker-compose.yml up -d
 
 `docker compose pull` 显式拉取最新镜像；compose 默认 `pull_policy: always`，即使省略这一步 `up -d` 也会拉取，但显式写出便于发现拉取失败。数据库表结构启动时自动迁移。升级前先备份。
 
-LiveKit 镜像在 compose 里固定 tag（当前 `v1.13.11`），不跟随 `latest`：换 SFU 版本需要显式改那一行再 `docker compose -f deploy/docker-compose.yml pull livekit && docker compose -f deploy/docker-compose.yml up -d`，避免某次 pull 顺手换掉音视频后端。
+LiveKit 镜像在 compose 里固定 tag（当前 `v1.14.1`），不跟随 `latest`：换 SFU 版本需要显式改那一行再 `docker compose -f deploy/docker-compose.yml pull livekit && docker compose -f deploy/docker-compose.yml up -d`，避免某次 pull 顺手换掉音视频后端。
 
 ### 停止
 
