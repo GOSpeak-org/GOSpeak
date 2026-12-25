@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 
 const args = process.argv.slice(2);
 function arg(name, fallback) {
-	const i = args.indexOf("--" + name);
+	const i = args.indexOf(`--${name}`);
 	return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 }
 
@@ -23,12 +23,12 @@ function ghApi(path) {
 }
 
 function latestRelease(repo, prefix) {
-	const releases = ghApi("repos/" + repo + "/releases?per_page=50");
+	const releases = ghApi(`repos/${repo}/releases?per_page=50`);
 	return releases.find((r) => r.tag_name.startsWith(prefix)) ?? null;
 }
 
 function mb(bytes) {
-	return (Number(bytes) / 1024 / 1024).toFixed(1) + " MB";
+	return `${(Number(bytes) / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function assetTable(release, repo) {
@@ -41,7 +41,7 @@ function assetTable(release, repo) {
 			release.tag_name +
 			"/" +
 			a.name;
-		return "| " + a.name + " | " + mb(a.size) + " | [下载](" + url + ") |";
+		return `| ${a.name} | ${mb(a.size)} | [下载](${url}) |`;
 	});
 	return ["| 产物 | 大小 | 链接 |", "|---|---|---|", ...rows].join("\n");
 }
@@ -95,9 +95,9 @@ const lines = [
 	"",
 	"---",
 	"",
-	"- 服务端仓：https://github.com/" + serverRepo,
-	"- 客户端仓：https://github.com/" + clientRepo,
+	`- 服务端仓：https://github.com/${serverRepo}`,
+	`- 客户端仓：https://github.com/${clientRepo}`,
 	"- 文档站仓：https://github.com/GOSpeak-org/GOSpeak-Docs",
 ];
 
-process.stdout.write(lines.join("\n") + "\n");
+process.stdout.write(`${lines.join("\n")}\n`);
