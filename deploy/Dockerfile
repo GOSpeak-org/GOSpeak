@@ -4,8 +4,8 @@
 # 构建上下文＝仓库根（需 `git submodule update --init --recursive`）：
 #   docker build -f deploy/Dockerfile -t gospeak:local .
 #
-# 注意：client/ 是独立 workspace（自带 pnpm-workspace.yaml + 锁文件），
-# 根 workspace 只覆盖 packages/，所以前端依赖必须 `cd client && pnpm install`。
+# 注意：client/ 是独立 workspace（自带 pnpm-workspace.yaml + 锁文件）；
+# 根仓没有 workspace，所以前端依赖必须 `cd client && pnpm install`。
 
 # ── 前端构建 ────────────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM node:22-alpine AS web-builder
@@ -24,6 +24,8 @@ COPY client/packages ./client/packages
 RUN cd client && pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild
 
 COPY client/web ./client/web
+# web/vite.config.ts 导入 ../scripts/build-defines.mjs（其 __APP_VERSION__ 读 client/web/package.json）
+COPY client/scripts ./client/scripts
 RUN cd client && GOSPEAK_TARGET=web pnpm --filter @gospeak/web build \
     && test -f /src/client/web/dist/index.html
 

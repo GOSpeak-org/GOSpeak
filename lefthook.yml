@@ -3,7 +3,7 @@ pre-commit:
   parallel: true
   commands:
     "biome check":
-      glob: "packages/**/*.{js,ts,cjs,mjs,jsx,tsx,json,jsonc,css}"
+      glob: "scripts/release/**/*.{js,mjs,json}"
       run: npx @biomejs/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
 
@@ -16,7 +16,7 @@ pre-push:
   parallel: true
   commands:
     "biome ci":
-      run: npx @biomejs/biome ci --files-ignore-unknown=true --no-errors-on-unmatched ./packages ./scripts/release
+      run: npx @biomejs/biome ci --files-ignore-unknown=true --no-errors-on-unmatched ./scripts/release
     "release scripts":
       run: node --test scripts/release/*.test.mjs
     "submodule pins":

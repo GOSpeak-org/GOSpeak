@@ -5,10 +5,11 @@
 	"packageManager": "pnpm@10.11.0",
 	"scripts": {
 		"prepare": "lefthook install",
-		"lint": "biome lint packages",
-		"format": "biome format --write packages",
-		"check": "biome check packages",
-		"release:check": "node scripts/release/check-version.mjs .",
+		"lint": "biome lint scripts/release",
+		"format": "biome format --write scripts/release",
+		"check": "biome check scripts/release",
+		"deploy:check": "cd deploy && ./init.sh --check",
+		"release:check": "node scripts/release/check-version.mjs . \"\" all",
 		"release:test": "node --test scripts/release/*.test.mjs",
 		"submodules:check": "git submodule status --recursive"
 	},
@@ -17,5 +18,29 @@
 		"@commitlint/cli": "^21.2.4",
 		"@commitlint/config-conventional": "^21.2.4",
 		"lefthook": "2.2.2"
+	},
+	"pnpm": {
+		"onlyBuiltDependencies": [
+			"esbuild",
+			"lefthook"
+		],
+		"supportedArchitectures": {
+			"os": [
+				"current",
+				"linux",
+				"darwin",
+				"win32"
+			],
+			"cpu": [
+				"current",
+				"x64",
+				"arm64"
+			],
+			"libc": [
+				"current",
+				"glibc",
+				"musl"
+			]
+		}
 	}
 }

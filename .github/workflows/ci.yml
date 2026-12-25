@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   root:
-    name: Root · workspace / release scripts
+    name: Root · release scripts / deploy config
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,11 +29,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Biome
-        run: pnpm exec biome ci --files-ignore-unknown=true --no-errors-on-unmatched ./packages ./scripts/release
+        run: pnpm exec biome ci --files-ignore-unknown=true --no-errors-on-unmatched ./scripts/release
       - name: Release script tests
         run: node --test scripts/release/*.test.mjs
       - name: Version consistency
         run: node scripts/release/check-version.mjs . "" all
+      - name: Deploy config consistency
+        run: cd deploy && ./init.sh --check
       - name: Submodule pins
         run: git submodule status --recursive
 
