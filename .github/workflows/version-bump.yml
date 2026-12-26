@@ -216,10 +216,6 @@ jobs:
       source_sha: ${{ needs.bump.outputs.mobile_sha }}
     secrets:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   # 任一组件本轮有新发/重发且全部 release job 未失败才聚合；skipped 不算失败。
   # needs 纳入所有 release job，确保等它们结束；任一失败/取消则不跑。
