@@ -1,14 +1,30 @@
 name: Version Bump
 
-# 根仓 .github/versions/<component>.yaml 是四端发版单一事实源。
-# 每次 push 到 release：逐组件对账 tag，缺哪个补哪个，然后 workflow_call 发版。
+# 根仓 .github/versions/<component>.yaml 是四端发版单一事实源，本 workflow 是
+# 唯一发版入口：对账 tag → 创建缺失的根仓 tag → 跨仓调用子仓 reusable release →
+# 同步镜像 → 汇总聚合 Release。
+#
+# 跨仓写凭据：根仓 Secret RELEASE_TOKEN（fine-grained PAT）：
+#   Repository access: GOSpeak-Client + GOSpeak-Server
+#   Contents: Read and write（创建/更新子仓 tag、gh release/upload）
+# 一次性配置（根仓 Settings → Secrets and variables → Actions）：
+#   1. 新增 Repository secret `RELEASE_TOKEN`，值为上述 fine-grained PAT。
+#   2. 子仓 tag 由子仓 release workflow 用该 token 创建；缺 token 时本 workflow 明确失败。
+#   3. 移动端发布使用的 ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD /
+#      ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD 也需配置在根仓（调用方）；
+#      跨仓 reusable workflow 不能读取子仓自己的 secrets。
+#
+# 一切发布物都以根仓 tag 为准：子仓 release 的 source_sha 取自该组件 tag 指向 commit 的子模块指针，
+# docker 镜像 checkout 该 tag 构建。正常 push 且 tag 已存在 → 该组件 outputs 为空 → 不调用（幂等）。
+# force=true 时对已存在 tag 的组件也按该 tag 的内容重新调用子仓 release 与 docker（不改 tag）。
+# 若子仓 release 在本轮失败（根 tag 已创建），修复后请 dispatch force=true 重发。
 on:
   push:
     branches: [release]
   workflow_dispatch:
     inputs:
       force:
-        description: "强制重发：tag 已存在时也重新触发 docker/聚合 Release（用于修复后补发）"
+        description: "强制重发：tag 已存在时也重新调用各端 release、docker 与聚合 Release（用于修复后补发）"
         required: false
         default: false
         type: boolean
@@ -30,6 +46,10 @@ jobs:
     outputs:
       server: ${{ steps.gate.outputs.server }}
       server_version: ${{ steps.gate.outputs.server_version }}
+      server_sha: ${{ steps.shas.outputs.server_sha }}
+      web_sha: ${{ steps.shas.outputs.web_sha }}
+      desktop_sha: ${{ steps.shas.outputs.desktop_sha }}
+      mobile_sha: ${{ steps.shas.outputs.mobile_sha }}
       web: ${{ steps.gate.outputs.web }}
       desktop: ${{ steps.gate.outputs.desktop }}
       mobile: ${{ steps.gate.outputs.mobile }}
@@ -52,9 +72,10 @@ jobs:
           set -euo pipefail
           git ls-remote --tags origin > "$RUNNER_TEMP/remote-tags.txt"
           for component in server web desktop mobile; do
-            version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/${component}.yaml")"
+            version="$(sed -n -E "s/^version:[[:space:]]*[\"']?([^\"'[:space:]#]+)[\"']?.*/\1/p" ".github/versions/${component}.yaml")"
+            [ -n "$version" ] || { echo "::error::.github/versions/${component}.yaml 缺少 version"; exit 1; }
             tag="$(node scripts/release/release-naming.mjs tag "$component" "$version")"
-            if grep -qE "refs/tags/${tag}(\^\{\})?$" "$RUNNER_TEMP/remote-tags.txt"; then
+            if awk -v ref="refs/tags/${tag}" '$2 == ref || $2 == ref "^{}" { found = 1 } END { exit(found ? 0 : 1) }' "$RUNNER_TEMP/remote-tags.txt"; then
               if [ "$FORCE" = "true" ]; then
                 echo "::notice::$component $version 已发布但 force=true，重发 $tag。"
                 echo "${component}=$tag" >> "$GITHUB_OUTPUT"
@@ -67,10 +88,27 @@ jobs:
               echo "${component}=$tag" >> "$GITHUB_OUTPUT"
             fi
           done
-          # 镜像构建不依赖 tag 是否新建：每次 release push 都同步 GHCR 镜像。
-          server_version="$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' ".github/versions/server.yaml")"
+          server_version="$(sed -n -E "s/^version:[[:space:]]*[\"']?([^\"'[:space:]#]+)[\"']?.*/\1/p" ".github/versions/server.yaml")"
           echo "server_version=$server_version" >> "$GITHUB_OUTPUT"
           echo "--- planned:"; cat "$GITHUB_OUTPUT"
+
+      - name: Require RELEASE_TOKEN for cross-repo releases
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SERVER_TAG: ${{ steps.gate.outputs.server }}
+          WEB_TAG: ${{ steps.gate.outputs.web }}
+          DESKTOP_TAG: ${{ steps.gate.outputs.desktop }}
+          MOBILE_TAG: ${{ steps.gate.outputs.mobile }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SERVER_TAG$WEB_TAG$DESKTOP_TAG$MOBILE_TAG" ]; then
+            echo "::notice::没有需要发布的组件，跳过 RELEASE_TOKEN 校验"
+            exit 0
+          fi
+          if [ -z "${RELEASE_TOKEN:-}" ]; then
+            echo "::error::缺少仓库 secret RELEASE_TOKEN。请在根仓 Settings → Secrets and variables → Actions 配置 fine-grained PAT（Repository access: GOSpeak-Client + GOSpeak-Server；Contents: Read and write）。"
+            exit 1
+          fi
 
       - name: Create missing tags
         env:
@@ -90,18 +128,38 @@ jobs:
           tags=()
           for tag in "$SERVER_TAG" "$WEB_TAG" "$DESKTOP_TAG" "$MOBILE_TAG"; do
             [ -n "$tag" ] || continue
-            git tag -a "$tag" -m "Release $tag" "$sha" || true
+            git tag -a "$tag" -m "Release $tag" "$sha"
             tags+=("$tag")
           done
           if [ "${#tags[@]}" -eq 0 ]; then echo "::notice::全部已发布，无需打 tag"; exit 0; fi
           git push origin "${tags[@]}"
 
+      - name: Resolve source commits from release tags
+        id: shas
+        run: |
+          set -euo pipefail
+          # 发布源码必须来自该组件的 release tag 指向的 commit（不是当前 HEAD）：
+          # force 重发旧 tag 时，子仓 release 与 docker 镜像都按该 tag 的内容构建，避免分叉。
+          for component in server web desktop mobile; do
+            version="$(sed -n -E "s/^version:[[:space:]]*[\"']?([^\"'[:space:]#]+)[\"']?.*/\1/p" ".github/versions/${component}.yaml")"
+            tag="$(node scripts/release/release-naming.mjs tag "$component" "$version")"
+            commit="$(git rev-parse "${tag}^{commit}")"
+            path=client
+            [ "$component" = server ] && path=server
+            sha="$(git ls-tree "$commit" "$path" | awk '{print $3}')"
+            [ -n "$sha" ] || { echo "::error::$tag 缺少 $path 子模块指针"; exit 1; }
+            echo "${component}_sha=$sha" >> "$GITHUB_OUTPUT"
+            echo "::notice::$component source_sha=$sha (from $tag)"
+          done
+
   # 镜像唯一构建入口：根仓 docker.yml + deploy/Dockerfile（从 client 源码构建前端）。
-  # 每次 release push 都同步镜像（不依赖是否新建 tag），确保 latest 跟随最新代码；
-  # 聚合 Release 仍只在版本变化时创建，避免重复发版。
+  # docker.yml 会 checkout 到 release_tag 对应的 git tag 并断言其真实存在，
+  # 镜像版本 tag 只由该 git tag 的 semver 派生。仅当 server tag 本轮新发（或 force）时构建：
+  # 版本未变时不反复拿旧 tag 重建并重推；镜像内容＝该 tag 的 commit。
+  # 聚合 Release 由 aggregate job 在本轮 release 全部成功后创建/刷新。
   docker:
     needs: bump
-    if: needs.bump.outputs.server_version != ''
+    if: needs.bump.outputs.server != ''
     permissions:
       contents: read
       packages: write
@@ -109,11 +167,72 @@ jobs:
     with:
       release_tag: gospeak-server-v${{ needs.bump.outputs.server_version }}
 
-  # 聚合 Release 由本仓显式 workflow_call，避免 GITHUB_TOKEN 推 tag 被 GitHub
-  # 抑制下游 workflow（on.push.tags 不触发）而只能人工 dispatch 的问题。
-  aggregate:
+  # 子仓 reusable workflow 的 github context 属于调用方（本根仓），其 GITHUB_TOKEN
+  # 只能读根仓；子仓 checkout 写凭据 / tag push / gh release 全部用 RELEASE_TOKEN。
+  release-server:
     needs: bump
     if: needs.bump.outputs.server != ''
+    permissions:
+      contents: read
+    uses: GOSpeak-org/GOSpeak-Server/.github/workflows/release.yml@release
+    with:
+      tag: ${{ needs.bump.outputs.server }}
+      source_sha: ${{ needs.bump.outputs.server_sha }}
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+
+  release-web:
+    needs: bump
+    if: needs.bump.outputs.web != ''
+    permissions:
+      contents: read
+    uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
+    with:
+      tag: ${{ needs.bump.outputs.web }}
+      source_sha: ${{ needs.bump.outputs.web_sha }}
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+
+  release-desktop:
+    needs: bump
+    if: needs.bump.outputs.desktop != ''
+    permissions:
+      contents: read
+    uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
+    with:
+      tag: ${{ needs.bump.outputs.desktop }}
+      source_sha: ${{ needs.bump.outputs.desktop_sha }}
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+
+  release-mobile:
+    needs: bump
+    if: needs.bump.outputs.mobile != ''
+    permissions:
+      contents: read
+    uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
+    with:
+      tag: ${{ needs.bump.outputs.mobile }}
+      source_sha: ${{ needs.bump.outputs.mobile_sha }}
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  # 任一组件本轮有新发/重发且全部 release job 未失败才聚合；skipped 不算失败。
+  # needs 纳入所有 release job，确保等它们结束；任一失败/取消则不跑。
+  aggregate:
+    needs: [bump, release-server, release-web, release-desktop, release-mobile]
+    if: >-
+      always() &&
+      needs.bump.result == 'success' &&
+      needs.release-server.result != 'failure' && needs.release-server.result != 'cancelled' &&
+      needs.release-web.result != 'failure' && needs.release-web.result != 'cancelled' &&
+      needs.release-desktop.result != 'failure' && needs.release-desktop.result != 'cancelled' &&
+      needs.release-mobile.result != 'failure' && needs.release-mobile.result != 'cancelled' &&
+      (needs.release-server.result == 'success' || needs.release-web.result == 'success' || needs.release-desktop.result == 'success' || needs.release-mobile.result == 'success')
     permissions:
       contents: write
     uses: ./.github/workflows/release.yml

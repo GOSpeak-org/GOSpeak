@@ -32,7 +32,6 @@ services:
       - gospeak-db:/app/db
       - gospeak-logs:/app/logs
       - gospeak-uploads:/app/uploads
-      - gospeak-plugins:/app/plugins
     depends_on:
       livekit:
         condition: service_started
@@ -47,7 +46,7 @@ services:
   livekit:
     restart: unless-stopped
     # 固定 tag：升级 SFU 是显式改动（latest 会随 pull 漂移，且 1.13 起默认 codec 与资源上限有变化）。
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.1
     container_name: gospeak-livekit
     ports:
       # 信令 7880 只绑宿主机回环：浏览器走应用同源反代 /livekit 接入，
@@ -70,4 +69,3 @@ volumes:
   gospeak-db:
   gospeak-logs:
   gospeak-uploads:
-  gospeak-plugins:

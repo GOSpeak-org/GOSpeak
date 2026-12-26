@@ -1,5 +1,11 @@
 # 文字房 IM 架构重构实施计划
 
+> **状态（2026-12-14 核查）**：本文件是历史计划，已不再作为待办清单使用。
+> 计划的主要目标已在实际提交中完成——`client/web/src/stores/chatStore.ts` 已删除，
+> 文字房状态容器收敛到 `stores/textRoomState.ts`，协议同步与跨端未读游标已按后续提交落地。
+> 文中 `TEXTROOM_IM_REFACTOR_DESIGN_2026-12-01.md` 从未入库，Spec 链接不可达；
+> 保留本文仅作决策记录，勾选框状态不代表当前进度。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把文字房 IM 从「巨型 store + 双通道协议 + 本机未读」重构为分层可维护、可跨端、支持增量补拉的分阶段架构。
@@ -8,7 +14,7 @@
 
 **Tech Stack:** React 19 + zustand + TypeScript + vitest（前端）；Go + Gin + GORM + 原生 WebSocket（后端）。
 
-**Spec:** `TEXTROOM_IM_REFACTOR_DESIGN_2026-12-01.md`（根仓根目录）
+**Spec:** `TEXTROOM_IM_REFACTOR_DESIGN_2026-12-01.md`（未入库，已失效）
 
 ## Global Constraints
 

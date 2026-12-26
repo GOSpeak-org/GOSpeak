@@ -35,7 +35,7 @@ Options:
   --user USER            systemd 服务运行用户（默认当前用户；sudo 时用 SUDO_USER）
   --target OS-ARCH       目标平台，如 linux-amd64（默认自动检测）
   --version VER          GOSpeak 版本，如 1.1.0-rc.3（默认 latest）
-  --livekit-version VER  LiveKit 版本，如 v1.13.11（默认 latest）
+  --livekit-version VER  LiveKit 版本，如 v1.14.1（默认 latest）
   --without-livekit      不下载 LiveKit
   --without-systemd      不生成/启动 systemd 服务
   --dry-run              只解析版本与 URL，不做任何下载和写入

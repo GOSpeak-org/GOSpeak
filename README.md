@@ -15,7 +15,7 @@
 
 GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频能力。单个二进制即可运行，前端内嵌，提供语音房间、发言检测、逐人音量控制、房间权限与原生桌面客户端。
 
-> **仓库结构**：本仓库是**聚合壳**，只用 submodule 把三个子仓锚定在一起，方便一次 `git clone --recursive` 拿全部。
+> **仓库结构**：本仓库是 **monorepo 编排层**（不是应用代码仓），用 submodule 把三个子仓锚定在一起，并承载 `deploy/`、`scripts/release/`、`.github/` 等编排资产。**必须** `git clone --recursive` 才能一次拿全。
 >
 > | 目录 | 仓库 | 说明 |
 > |---|---|---|
@@ -27,7 +27,7 @@ GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频
 
 <div align="center">
   <img src=".github/assets/screenshots/room.jpg" alt="语音房间" width="100%" />
-  <p><em><strong>语音房间</strong> — 频道树与人数上限、发言检测光圈、成员面板、屏幕共享与分辨率切换</em></p>
+  <p><em><strong>语音房间</strong> — 房间树与人数上限、发言检测光圈、成员面板、屏幕共享与分辨率切换</em></p>
 </div>
 
 <table>
@@ -68,7 +68,7 @@ GOSpeak 是一个自托管的游戏语音平台，基于 LiveKit 提供音视频
 
 **部署**
 
-- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用（插件是可选能力，缺运行时会自动禁用，不影响启动）。
+- 单二进制部署：前端通过 `go:embed` 内嵌，下载即用。
 - 内置 Caddy：传入域名即可自动申请 HTTPS 证书并处理 WebSocket 升级。
 - 渐进式数据库：SQLite、PostgreSQL、MySQL、Turso（libSQL），由 GORM 自动迁移。
 - 多种认证方式：JWT 与 OAuth2（GitHub、Google、QQ）。
@@ -100,34 +100,29 @@ chmod +x gospeak-server-v<VERSION>-linux-amd64
 
 浏览器打开 `http://<host>:8998`。首次启动自动创建管理员账号，用户名 `admin`，默认密码 `admin123`，生产环境请立即修改。
 
-> **插件运行时是可选的。** 插件能力需要 Node.js 22+ 与插件运行层
-> `/app/plugins/bin/gospeak.runtime`（官方容器镜像已自带）。裸机直接跑上面的单二进制时若缺这两样，
-> 服务**照常启动**，只在日志里打一条 ERROR（`plugin runtime unavailable …; plugins disabled`）；
-> `GET /api/v1/plugin/list` 的 `runtime` 字段会返回 `ready=false` 与安装提示，补齐运行时后重启即可。
-
 ### 源码开发
 
-需要 Go 1.27.4+、Node.js 22+、pnpm 10+ 与 Docker。前后端已拆到两个子仓，分别 clone：
+需要 Go 1.27.5+、Node.js 24+、pnpm 10+ 与 Docker。应用代码在 submodule 里，从根仓递归克隆：
 
 ```bash
-git clone https://github.com/GOSpeak-org/GOSpeak-Server.git
-git clone https://github.com/GOSpeak-org/GOSpeak-Client.git
+git clone --recursive https://github.com/GOSpeak-org/GOSpeak.git
+cd GOSpeak
+git submodule update --init --recursive   # 已 clone 过但子模块缺失时补齐
 
 # 后端：生成 deploy/.env（含随机 LiveKit 凭证），起依赖后跑服务
-cd GOSpeak-Server
 pnpm install
 cd deploy && ./init.sh && cd ..
 docker compose -f deploy/docker-compose.yml up -d
-cd server && go run main.go server
+cd server/server && go run main.go server
 ```
 
 `./init.sh` 生成唯一配置文件 `deploy/.env`，并随机写入 LiveKit 凭证。全档位版 `docker-compose.standard.yml` 把 7880 绑定到宿主机回环地址供本地直连调试；精简版 `docker-compose.yml` 则是 `7880:7880` 对公网发布，生产勿用。
 
-前端在 [GOSpeak-Client](https://github.com/GOSpeak-org/GOSpeak-Client)，在该仓运行 `pnpm install` 后 `pnpm --filter @gospeak/web dev`。
+前端在 `client/` 子仓：`cd client && pnpm install && pnpm --filter @gospeak/web dev`。改代码请进对应子仓提交，根仓只提交 submodule 指针。
 
 ## 部署
 
-完整说明见 [deploy/DEPLOY.md](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/deploy/DEPLOY.md)。部署只需要一个域名与一个上游。
+完整说明见根仓 [deploy/DEPLOY.md](./deploy/DEPLOY.md)。部署只需要一个域名与一个上游。
 
 ### 使用域名
 
@@ -179,11 +174,12 @@ DB_TYPE="Turso"      TURSO_DATABASE_URL=...          # libSQL 远程数据库（
 
 ## 文档
 
-- [部署指南](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/docs/deployment-guide.md)
+- [部署指南](./deploy/DEPLOY.md)
 - [桌面客户端](https://github.com/GOSpeak-org/GOSpeak-Docs/blob/release/guide/desktop.md)
 - [SFU 配置与成熟度](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/docs/sfu-provider-maturity.md)
 - [架构设计](https://github.com/GOSpeak-org/GOSpeak-Docs/blob/release/architecture/index.md)
-- [开发者指南](https://github.com/GOSpeak-org/GOSpeak-Server/blob/release/server/AGENTS.md)
+- [仓库编排约定](./AGENTS.md)
+- [服务端开发约定](./server/server/AGENTS.md)
 
 ## 贡献
 

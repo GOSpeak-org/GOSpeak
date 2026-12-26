@@ -106,7 +106,7 @@ services:
   rustfs:
     <<: *restart
     profiles: ["rustfs"]
-    image: rustfs/rustfs:1.0.0-beta.1
+    image: rustfs/rustfs:1.1.0
     container_name: gospeak-rustfs
     ports:
       - "9000:9000"   # S3 API
@@ -123,7 +123,7 @@ services:
   prometheus:
     <<: *restart
     profiles: ["observability"]
-    image: prom/prometheus:v3.2.1
+    image: prom/prometheus:v3.17.0
     container_name: gospeak-prometheus
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -145,7 +145,7 @@ services:
   alertmanager:
     <<: *restart
     profiles: ["observability"]
-    image: prom/alertmanager:v0.28.1
+    image: prom/alertmanager:v0.35.1
     container_name: gospeak-alertmanager
     volumes:
       - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -158,7 +158,7 @@ services:
   grafana:
     <<: *restart
     profiles: ["observability"]
-    image: grafana/grafana:11.5.2
+    image: grafana/grafana:13.4.1
     container_name: gospeak-grafana
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
@@ -179,7 +179,7 @@ services:
   loki:
     <<: *restart
     profiles: ["observability"]
-    image: grafana/loki:3.4.2
+    image: grafana/loki:3.7.11
     container_name: gospeak-loki
     volumes:
       - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
@@ -192,7 +192,7 @@ services:
   promtail:
     <<: *restart
     profiles: ["observability"]
-    image: grafana/promtail:3.4.2
+    image: grafana/promtail:3.6.11
     container_name: gospeak-promtail
     volumes:
       - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro

@@ -4,11 +4,11 @@
 # 构建上下文＝仓库根（需 `git submodule update --init --recursive`）：
 #   docker build -f deploy/Dockerfile -t gospeak:local .
 #
-# 注意：client/ 是独立 workspace（自带 pnpm-workspace.yaml + 锁文件），
-# 根 workspace 只覆盖 packages/，所以前端依赖必须 `cd client && pnpm install`。
+# 注意：client/ 是独立 workspace（自带 pnpm-workspace.yaml + 锁文件）；
+# 根仓没有 workspace，所以前端依赖必须 `cd client && pnpm install`。
 
 # ── 前端构建 ────────────────────────────────────────────────────────────────
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
 WORKDIR /src
 
 RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
@@ -19,12 +19,13 @@ COPY client/web/package.json ./client/web/package.json
 COPY client/desktop/package.json ./client/desktop/package.json
 COPY client/mobile/package.json ./client/mobile/package.json
 COPY client/packages ./client/packages
-COPY client/plugins ./client/plugins
 
 # 容器内没有 .git：跳过生命周期脚本，只重建原生依赖（esbuild）
 RUN cd client && pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild
 
 COPY client/web ./client/web
+# web/vite.config.ts 导入 ../scripts/build-defines.mjs（其 __APP_VERSION__ 读 client/web/package.json）
+COPY client/scripts ./client/scripts
 RUN cd client && GOSPEAK_TARGET=web pnpm --filter @gospeak/web build \
     && test -f /src/client/web/dist/index.html
 
@@ -49,7 +50,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -trimpath \
       -o /gospeak main.go
 
 # ── 运行镜像 ────────────────────────────────────────────────────────────────
-FROM alpine:3.21
+FROM alpine:3.25
 ARG VERSION=dev
 ARG COMMIT=unknown
 RUN apk add --no-cache ca-certificates tzdata wget \
@@ -61,7 +62,6 @@ RUN printf '%s\n' "${VERSION}" > /app/VERSION \
 RUN mkdir -p /app/db /app/logs /app/uploads /app/nats \
     && chown -R app:app /app
 
-ENV PATH=/app/plugins/runtime/bin:$PATH
 ENV GIN_MODE=release
 ENV SERVER_PORT=8998
 ENV DB_PATH=/app/db/app.db

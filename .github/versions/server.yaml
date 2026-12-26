@@ -1,7 +1,7 @@
 # GOSpeak 服务端版本声明 —— 根仓发版单一事实源（只读子仓校验）
 #
-# 同步约束：submodule 内 server/VERSION 必须与本文件一致；
-#          server/server/package.json 的 version 仅告警（历史遗留 1.0.1，不阻塞发版）。
+# 同步约束：submodule 内 server/VERSION 必须与本文件一致（不一致即门禁失败）。
+#          server/server/package.json 是 npm 辅助脚本副本，不是发版产物，不参与校验。
 version: "1.6.0"
 
 notes: |

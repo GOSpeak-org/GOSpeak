@@ -29,22 +29,16 @@ test("server version matches submodule VERSION", () => {
 	assert.deepEqual(state.issues, []);
 });
 
-test("server submodule lag only warns", () => {
+test("server submodule lag must fail the gate", () => {
 	const root = fixture("server", "1.4.0-rc.1");
 	mkdirSync(join(root, "server"), { recursive: true });
 	writeFileSync(join(root, "server", "VERSION"), "1.3.0-rc.1\n");
-	const warnings = [];
-	const original = console.warn;
-	console.warn = (message) => warnings.push(String(message));
-	try {
-		const state = checkVersionState(root, "", "server");
-		// 子仓是 submodule，版本滞后只告警、不阻塞
-		assert.deepEqual(state.issues, []);
-	} finally {
-		console.warn = original;
-	}
-	assert.equal(warnings.length, 1);
-	assert.match(warnings[0], /submodule 待发版线同步/);
+	const state = checkVersionState(root, "", "server");
+	assert.equal(state.issues.length, 1);
+	assert.match(
+		state.issues[0],
+		/server\/VERSION 1\.3\.0-rc\.1 != declared 1\.4\.0-rc\.1/,
+	);
 });
 
 test("web package version must match declaration", () => {

@@ -9,7 +9,6 @@
 	"files": {
 		"ignoreUnknown": false,
 		"includes": [
-			"packages/**/*.{ts,tsx,js,mjs,cjs,json,jsonc,css,scss}",
 			"scripts/release/**/*.mjs"
 		]
 	},

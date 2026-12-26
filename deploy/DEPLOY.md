@@ -86,7 +86,7 @@ docker compose -f deploy/docker-compose.yml logs -f gospeak
 | 对象存储 | 本地磁盘 | 可选 RustFS/S3 |
 | 监控 | 无 | Prometheus/Grafana/Loki/Alertmanager |
 
-两个编排文件共用同一份 `deploy/.env` 和同名数据卷（`gospeak-db` / `gospeak-logs` / `gospeak-uploads` / `gospeak-plugins`；全档位版另有 `gospeak-nats`），切换 `-f` 指向不会丢数据。内嵌 NATS 的 KV（JWT 签名密钥、黑名单、refresh family）默认写在 DB 同级的 `nats/` 目录，也就是 `gospeak-db` 卷内的 `/app/db/nats`；全档位版显式改到独立卷 `gospeak-nats`。两种都不会落进容器层。需要 edge 自动 HTTPS、PostgreSQL、对象存储或监控时，改用全档位版：`docker compose -f deploy/docker-compose.standard.yml up -d`。
+两个编排文件共用同一份 `deploy/.env` 和同名数据卷（`gospeak-db` / `gospeak-logs` / `gospeak-uploads`；全档位版另有 `gospeak-nats`），切换 `-f` 指向不会丢数据。内嵌 NATS 的 KV（JWT 签名密钥、黑名单、refresh family）默认写在 DB 同级的 `nats/` 目录，也就是 `gospeak-db` 卷内的 `/app/db/nats`；全档位版显式改到独立卷 `gospeak-nats`。两种都不会落进容器层。需要 edge 自动 HTTPS、PostgreSQL、对象存储或监控时，改用全档位版：`docker compose -f deploy/docker-compose.standard.yml up -d`。
 
 ---
 
@@ -314,7 +314,7 @@ docker compose -f deploy/docker-compose.yml up -d
 
 `docker compose pull` 显式拉取最新镜像；compose 默认 `pull_policy: always`，即使省略这一步 `up -d` 也会拉取，但显式写出便于发现拉取失败。数据库表结构启动时自动迁移。升级前先备份。
 
-LiveKit 镜像在 compose 里固定 tag（当前 `v1.13.11`），不跟随 `latest`：换 SFU 版本需要显式改那一行再 `docker compose -f deploy/docker-compose.yml pull livekit && docker compose -f deploy/docker-compose.yml up -d`，避免某次 pull 顺手换掉音视频后端。
+LiveKit 镜像在 compose 里固定 tag（当前 `v1.14.1`），不跟随 `latest`：换 SFU 版本需要显式改那一行再 `docker compose -f deploy/docker-compose.yml pull livekit && docker compose -f deploy/docker-compose.yml up -d`，避免某次 pull 顺手换掉音视频后端。
 
 ### 停止
 
@@ -445,21 +445,7 @@ COMPOSE_PROFILES=app,livekit,edge,observability
 - 房间 membership/stream 存储走 NATS JetStream KV，内嵌 NATS 随进程启动，NATS 不可用时启动失败（fail-fast）。
 - 监控：SSE health 含 `eventbus_mode`（固定 `embedded`）、`eventbus_connected`。
 
----
 
-## 10. 插件（可选）
-
-GOSpeak 支持以子进程运行的能力插件（市场/GitHub/本地文件安装），通过本地 TCP 回环 gRPC 与宿主通信。涉及部署的三件事：
-
-1. **持久化卷**：两个 compose 文件都为应用容器挂载 `gospeak-plugins:/app/plugins`。插件代码、运行时版本与插件数据都在这个卷里；备份时一并备份该卷，不要删除。单二进制部署时需保证运行用户对“根卷”（默认 `/app/plugins`）有读写权限。
-2. **镜像 PATH**：`deploy/Dockerfile` 已预置 `ENV PATH=/app/plugins/runtime/bin:$PATH`，使 runtime 安装的 Node 版本软链全局可用。**不要**自行从镜像里删除 Node 的 PATH 配置，也不要把 Node 钉死进镜像——版本由管理员在管理页面选择。
-3. **运行时探测与人工选版**：服务启动时先检查插件根的 Node.js（管理员在页面选装），不存在则复用系统 PATH 中的 Node.js；两者都没有时服务仍正常启动，插件被跳过并告警，不会 panic。runtime **不自动下载**任何版本；需要固定版本时，管理员登录后进入「管理 → 插件 → 运行时版本」选择版本（可指定镜像地址）完成下载与切换。Python 仅预留入口，暂未开放。
-
-> **安全警告 — 拉取即信任**：插件从插件市场、GitHub 仓库或本地文件拉取安装后即被完全信任，**没有审核、签名校验、沙箱或运行期权限边界**，插件直接拥有宿主能力。请只安装你信任的来源；插件代码等同于在你服务器上以应用权限运行的代码。
-
-> **没有插件环境变量**：`deploy/.env.example` 中不存在插件相关 env，不需要为插件配置任何额外变量；端口、凭据与状态目录由宿主自动分配并通过一次性凭据文件传给插件进程。
-
----
 
 ## 相关文档
 

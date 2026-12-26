@@ -54,23 +54,11 @@ export function checkVersionState(rootDir, releaseTag, component) {
 
 	if (component === "server") {
 		// server/ 是 submodule：根仓不改它的 VERSION，只做只读校验。
-		// 子仓版本滞后时只告警，真正发版前由发版线把子仓拉到同版本。
+		// 版本漂移必须失败——发版线先把子仓指针拉到同版本再跑门禁。
+		// server/server/package.json 不是发版产物（npm 辅助脚本副本），不参与校验。
 		const version = read(join(rootDir, "server", "VERSION")).trim();
 		if (version !== declared)
-			console.warn(
-				`::warning::server/VERSION ${version} != declared ${declared}（submodule 待发版线同步，仅告警）`,
-			);
-		// package.json 是历史遗留副本（1.0.1），只告警不阻塞
-		try {
-			const pkg = String(
-				readJson(join(rootDir, "server", "server", "package.json")).version ??
-					"",
-			);
-			if (pkg !== declared)
-				console.warn(
-					`::warning::server/server/package.json ${pkg} != declared ${declared}（仅告警）`,
-				);
-		} catch {}
+			issues.push(`server/VERSION ${version} != declared ${declared}`);
 	}
 
 	if (component === "web") {
@@ -148,12 +136,21 @@ if (
 	process.argv[1] &&
 	import.meta.url.endsWith(process.argv[1].split("/").pop())
 ) {
-	const [rootDir = ".", releaseTag = "", component = "server"] =
+	const [rootDir = ".", releaseTag = "", component = "all"] =
 		process.argv.slice(2);
 	let failed = false;
-	for (const c of component === "all"
-		? ["server", "web", "desktop", "mobile"]
-		: [component]) {
+	// 带 tag 时组件由 tag 推出：否则 `all` 会拿同一个 tag 去比四个组件，
+	// 除真正发布的那端外必然全部误报。
+	const tagComponent = String(releaseTag ?? "").match(
+		/^gospeak-(server|web|desktop|mobile)-v/,
+	)?.[1];
+	const components =
+		component === "all"
+			? tagComponent
+				? [tagComponent]
+				: ["server", "web", "desktop", "mobile"]
+			: [component];
+	for (const c of components) {
 		try {
 			const state = checkVersionState(rootDir, releaseTag, c);
 			if (state.issues.length === 0)
