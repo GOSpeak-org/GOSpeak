@@ -173,7 +173,7 @@ jobs:
     needs: bump
     if: needs.bump.outputs.server != ''
     permissions:
-      contents: read
+      contents: write
     uses: GOSpeak-org/GOSpeak-Server/.github/workflows/release.yml@release
     with:
       tag: ${{ needs.bump.outputs.server }}
@@ -185,7 +185,7 @@ jobs:
     needs: bump
     if: needs.bump.outputs.web != ''
     permissions:
-      contents: read
+      contents: write
     uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
     with:
       tag: ${{ needs.bump.outputs.web }}
@@ -197,7 +197,7 @@ jobs:
     needs: bump
     if: needs.bump.outputs.desktop != ''
     permissions:
-      contents: read
+      contents: write
     uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
     with:
       tag: ${{ needs.bump.outputs.desktop }}
@@ -209,7 +209,7 @@ jobs:
     needs: bump
     if: needs.bump.outputs.mobile != ''
     permissions:
-      contents: read
+      contents: write
     uses: GOSpeak-org/GOSpeak-Client/.github/workflows/release.yml@release
     with:
       tag: ${{ needs.bump.outputs.mobile }}
